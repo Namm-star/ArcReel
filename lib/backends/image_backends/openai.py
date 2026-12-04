@@ -253,7 +253,7 @@ class OpenAIImageBackend(UrlImageInputMixin):
             "prompt": request.prompt,
             "n": 1,
         }
-        params = _resolve_openai_params(request.image_size, request.aspect_ratio, request.quality)
+        params = self._request_params(request)
         kwargs.update(params)
         logger.info("调用 %s 图片 SDK (T2I) kwargs=%s", self.name, format_kwargs_for_log(kwargs))
         response = await self._client.images.generate(**kwargs)
@@ -269,7 +269,7 @@ class OpenAIImageBackend(UrlImageInputMixin):
             "image": image_files,
             "prompt": request.prompt,
         }
-        params = _resolve_openai_params(request.image_size, request.aspect_ratio, request.quality)
+        params = self._request_params(request)
         edit_kwargs.update(params)
         logger.info(
             "调用 %s 图片 SDK (I2I) kwargs=%s",
@@ -283,6 +283,9 @@ class OpenAIImageBackend(UrlImageInputMixin):
                 raise ImageCapabilityError("image_seedream_edits_unavailable", model=self._model) from exc
             raise
         return await self._save_and_return(response, request, params)
+
+    def _request_params(self, request: ImageGenerationRequest) -> dict[str, str]:
+        return _resolve_openai_params(request.image_size, request.aspect_ratio, request.quality)
 
     async def _save_and_return(
         self, response, request: ImageGenerationRequest, params: dict[str, str]
@@ -338,3 +341,17 @@ class OpenAIImageBackend(UrlImageInputMixin):
             text_input_tokens=txt_in,
             text_output_tokens=txt_out,
         )
+
+
+class CanvasProSyncImageBackend(OpenAIImageBackend):
+    CHANNEL_ACCEPTS_QUALITY = False
+
+    def _request_params(self, request: ImageGenerationRequest) -> dict[str, str]:
+        width, height = aspect_size(
+            request.aspect_ratio,
+            max(1024, resolution_to_short_edge(request.image_size, tier_map=IMAGE_TIER_SHORT_EDGE)),
+            max_long_edge=_GPT_IMAGE_MAX_LONG_EDGE,
+            max_total_pixels=8_294_400,
+            max_ratio=_GPT_IMAGE_MAX_RATIO,
+        )
+        return {"size": f"{width}x{height}"}

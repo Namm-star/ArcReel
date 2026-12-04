@@ -186,6 +186,10 @@ class DeclarativeImageBackend:
     def image_input_uses_url(self, slot: str) -> bool:
         return self._engine.image_input_uses_url(slot)
 
+    @property
+    def publishes_reference_images(self) -> bool:
+        return self._engine.publishes_reference_images
+
     def image_input_skips_inline_compression(self, slot: str) -> bool:
         return self._engine.image_input_skips_inline_compression(slot)
 

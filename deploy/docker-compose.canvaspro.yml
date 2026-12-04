@@ -1,0 +1,6 @@
+services:
+  arcreel:
+    build:
+      context: ..
+    image: arcreel-canvaspro:local
+    pull_policy: build

@@ -276,6 +276,22 @@ Before generating in batches, audition a segment of text that contains represent
 
 Under Settings → Providers, add a custom provider and enter its base URL, credential, and model discovery protocol. Fetch models or add them by hand, then check the media type, model ID, and call endpoint in [Model Settings](#model-settings). The discovery protocol lists models and checks connectivity. Each model's call endpoint handles generation.
 
+### Import a model package
+
+Open a custom provider under Settings → Providers, select **Import configuration**, and choose a UTF-8 JSON file. The import starts as soon as you select the file if a key is already saved. When connecting a provider for the first time, enter its key when prompted. The import adds or updates models by `model_id` and keeps models outside the file. For an existing provider, the address and discovery protocol must match the saved settings.
+
+Enabled models appear in the model pickers for the features supported by their endpoints and capabilities. The import also fills empty default-model slots, giving priority to compatible models marked as defaults in the package. Existing global defaults and project selections continue to apply.
+
+For an existing provider, **Fetch models** can use a key you just entered. If you change the base URL, save the new address before fetching models.
+
+A v1 file contains `schema_version: 1`, `display_name`, `base_url`, `discovery_format`, and `models`. The discovery protocol can be `openai`, `google`, or `comfyui`. Each model requires `model_id` and `endpoint`. `display_name` defaults to the model ID, `is_enabled` defaults to true, and `is_default` defaults to false. Optional model fields include `resolution`, `capability_overrides`, `path_overrides`, `multiplier`, `entry_binding`, and `image_input_mode`. The optional `agent_model` points to an enabled text model in the package with confirmed Anthropic Messages support. ArcReel adds it to Agent and activates it if no credential is active. The optional `narration_voice` specifies the provider’s voice ID when importing an audio model. Use endpoint keys available in your instance and enter the API key separately.
+
+To set up CanvasProAI, select **CanvasProAI** in the model provider list, enter your own API Key, and select **Enable CanvasProAI**. ArcReel applies the bundled package and makes models available in the corresponding features. To update the package later, use **Import package** in the custom provider details.
+
+The bundled package includes 452 model IDs from the provider guide and maps their text, image, and video endpoints to the documented protocols. Models that require a video reference remain in the list and are disabled by default. Manage model access and billing in [CanvasProAI](https://api.canvasproai.com/docs).
+
+Endpoints that require public media URLs upload local references through the [CanvasProAI temporary assets API](https://api.canvasproai.com/new-api-temporary-assets-guide.html) and wait for ready URLs before submitting the job.
+
 Choose a call endpoint that the provider supports. If a private gateway implements only part of the protocol, use [Request Preview and Connection Test](#custom-endpoint-tests) to check the inputs you need, such as reference images, start or end frames, and reference audio. Connection Test generates real output and may incur a charge.
 
 **Choose or adapt an endpoint**

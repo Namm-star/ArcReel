@@ -16,6 +16,24 @@ from lib.custom_provider.endpoints import (
     validate_video_caps_declaration,
 )
 
+CANVASPRO_IMAGE_KEYS = {
+    "canvaspro-aistars-image",
+    "canvaspro-hc-expanded-image",
+    "canvaspro-hc-image",
+    "canvaspro-hc-token-image",
+    "canvaspro-kr-gemini-image",
+    "canvaspro-kr-gpt-image",
+    "canvaspro-kr-image",
+    "canvaspro-sync-image",
+}
+CANVASPRO_VIDEO_KEYS = {
+    "canvaspro-aistars-video",
+    "canvaspro-aistars-video-frames",
+    "canvaspro-hccn-video",
+    "canvaspro-longtaitou-video",
+    "canvaspro-suanli-video",
+}
+
 
 class TestMeteringBackend:
     """计价读 ``metering_backend`` 类上的计量声明：它必须就是 ``build_backend`` 包装的那个调用通道类。"""
@@ -53,6 +71,8 @@ class TestMeteringBackend:
 class TestRegistry:
     def test_endpoint_count(self):
         assert set(ENDPOINT_REGISTRY.keys()) == {
+            *CANVASPRO_IMAGE_KEYS,
+            *CANVASPRO_VIDEO_KEYS,
             "openai-chat",
             "dashscope-chat",
             "openai-responses",
@@ -125,6 +145,7 @@ class TestRegistry:
             assert spec.key == key
             assert spec.media_type in {"text", "image", "video", "audio"}
             assert spec.family in {
+                "canvaspro",
                 "openai",
                 "google",
                 "anthropic",
@@ -305,6 +326,7 @@ class TestRegistry:
         """运输声明与 backend 实现同步：声明 True 的 endpoint 必须真的组装参考音频。"""
         audio_capable = {k for k, s in ENDPOINT_REGISTRY.items() if s.reference_audio_capable}
         assert audio_capable == {
+            *CANVASPRO_VIDEO_KEYS,
             "ark-seedance-1",
             "ark-seedance-2",
             "ark-seedance-2-5",
@@ -347,6 +369,7 @@ class TestRegistry:
             "anthropic-messages",
         }
         assert image_keys == {
+            *CANVASPRO_IMAGE_KEYS,
             "openai-images",
             "openai-images-generations",
             "openai-images-edits",
@@ -365,6 +388,7 @@ class TestRegistry:
             "ark-seedream-4",
         }
         assert video_keys == {
+            *CANVASPRO_VIDEO_KEYS,
             "openai-video",
             "newapi-video",
             "v2-video-generations",
@@ -703,6 +727,7 @@ def test_image_endpoint_registry_entries():
 
     image_keys = set(ENDPOINT_KEYS_BY_MEDIA_TYPE["image"])
     assert image_keys == {
+        *CANVASPRO_IMAGE_KEYS,
         "openai-images",
         "openai-images-generations",
         "openai-images-edits",

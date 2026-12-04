@@ -11,6 +11,8 @@ import { DetailPane } from "@/components/shared/master-detail/DetailPane";
 import { SecondaryRail, type SecondaryRailGroup } from "@/components/shared/master-detail/SecondaryRail";
 import { Button } from "@/components/ui/button";
 import { ProviderDetail } from "./ProviderDetail";
+import { CanvasProSetup } from "./settings/CanvasProSetup";
+import { CANVASPRO_BASE_URL } from "./settings/canvasproPackage";
 import { CustomProviderDetail } from "./settings/CustomProviderDetail";
 import { CustomProviderForm } from "./settings/CustomProviderForm";
 import {
@@ -20,8 +22,11 @@ import {
 } from "./settings/providerGroups";
 import type { ProviderInfo } from "@/types";
 
+const CANVASPRO_SETUP_ID = "canvaspro-setup";
+
 type Selection =
   | { kind: "preset"; id: string }
+  | { kind: "canvaspro-setup" }
   | { kind: "custom"; id: number }
   | { kind: "new-custom" }
   | null;
@@ -29,6 +34,7 @@ type Selection =
 function railId(selection: Selection, providers: readonly ProviderInfo[]): string | null {
   if (!selection) return null;
   if (selection.kind === "preset") return resolvePresetRailActiveId(providers, selection.id);
+  if (selection.kind === "canvaspro-setup") return CANVASPRO_SETUP_ID;
   if (selection.kind === "custom") return `custom:${selection.id}`;
   return "custom:new";
 }
@@ -56,6 +62,7 @@ export function ProviderSection() {
       const id = parseInt(custom, 10);
       if (!isNaN(id)) return { kind: "custom", id };
     }
+    if (preset === CANVASPRO_SETUP_ID) return { kind: "canvaspro-setup" };
     if (preset) return { kind: "preset", id: preset };
     return null;
   }, [search]);
@@ -102,12 +109,24 @@ export function ProviderSection() {
     [navigate],
   );
 
+  const canvasProConfigured = customProviders.some((provider) =>
+    provider.discovery_format === "openai" &&
+    provider.base_url.trim().replace(/\/+$/, "") === CANVASPRO_BASE_URL &&
+    Boolean(provider.api_key_masked) &&
+    provider.models.some((model) => model.is_enabled),
+  );
   const railGroups = useMemo<SecondaryRailGroup[]>(
     () => [
       {
         id: "preset",
         label: t("provider_rail_preset"),
-        items: buildPresetRailEntries(providers, activePresetId).map((entry) => ({
+        items: [...(canvasProConfigured ? [] : [{
+          id: CANVASPRO_SETUP_ID,
+          label: "CanvasProAI",
+          description: t("status_unconfigured"),
+          icon: <CustomProviderGlyph name="CanvasProAI" />,
+          href: providerSettingsPath({ preset: CANVASPRO_SETUP_ID }),
+        }]), ...buildPresetRailEntries(providers, activePresetId).map((entry) => ({
           id: entry.railItemId,
           label: entry.labelKey !== undefined ? t(entry.labelKey) : entry.displayName,
           description:
@@ -116,7 +135,7 @@ export function ProviderSection() {
               : t("status_unconfigured"),
           icon: <ProviderIcon providerId={entry.iconProviderId} className="size-4" />,
           href: providerSettingsPath({ preset: entry.targetProviderId }),
-        })),
+        }))],
       },
       {
         id: "custom",
@@ -137,7 +156,7 @@ export function ProviderSection() {
         emptyText: t("custom_providers_empty"),
       },
     ],
-    [t, providers, activePresetId, customProviders],
+    [t, providers, activePresetId, customProviders, canvasProConfigured],
   );
 
   if (loadError) {
@@ -186,6 +205,12 @@ export function ProviderSection() {
           }}
           onSaved={refreshAfterSave}
         />
+      )}
+      {selection?.kind === "canvaspro-setup" && (
+        <CanvasProSetup onSaved={(provider) => {
+          navigate(providerSettingsPath({ custom: provider.id }), { replace: true });
+          refreshAfterSave();
+        }} />
       )}
       {selection?.kind === "new-custom" && (
         <CustomProviderForm

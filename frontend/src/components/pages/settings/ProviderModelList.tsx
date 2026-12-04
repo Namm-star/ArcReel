@@ -13,6 +13,7 @@ import type {
   AddProviderModelRequest,
   CatalogEntryHit,
   FetchedProviderModel,
+  FetchProviderModelsResponse,
   NewCatalogEntry,
   ProviderModelItem,
 } from "@/types";
@@ -33,6 +34,7 @@ interface Props {
   providerName: string;
   custom?: CustomProviderContext;
   initialModelId?: string;
+  loadDiscoveredModels?: (signal: AbortSignal) => Promise<FetchProviderModelsResponse>;
   onModelsChanged?: () => void;
   providerMultiplier?: number;
   mediaTypes?: readonly string[];
@@ -52,6 +54,7 @@ export function ProviderModelList({
   providerName,
   custom,
   initialModelId,
+  loadDiscoveredModels,
   onModelsChanged,
   providerMultiplier,
   mediaTypes,
@@ -164,8 +167,8 @@ export function ProviderModelList({
   );
 
   const loadFetched = useCallback(
-    (signal: AbortSignal) => API.discoverProviderModels(providerId, { signal }),
-    [providerId],
+    (signal: AbortSignal) => loadDiscoveredModels ? loadDiscoveredModels(signal) : API.discoverProviderModels(providerId, { signal }),
+    [providerId, loadDiscoveredModels],
   );
   const isFetchedAdded = useCallback(
     (fetched: FetchedProviderModel) =>

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "display_name": "CanvasProAI",
+  "base_url": "https://api.canvasproai.com",
+  "discovery_format": "openai",
+  "agent_model": "gt-6.2-sol",
+  "models": [
+    {
+      "model_id": "gt-6.2-sol",
+      "display_name": "GT 6.2 Sol",
+      "endpoint": "openai-responses",
+      "is_default": true,
+      "capability_overrides": {
+        "image_input": true,
+        "structured_output": true,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh"]
+      }
+    },
+    {
+      "model_id": "s-gpt-image-2.5-flare",
+      "display_name": "GPT Image 2.5 Flare · HC",
+      "endpoint": "canvaspro-hc-image",
+      "is_default": true,
+      "resolution": "1K"
+    },
+    {
+      "model_id": "官转doubao-seedance-2.0-fast",
+      "display_name": "Seedance 2.0 Fast · 官转",
+      "endpoint": "canvaspro-hccn-video",
+      "is_default": true,
+      "resolution": "720p",
+      "capability_overrides": {
+        "resolutions": ["480p", "720p"],
+        "durations": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+      }
+    }
+  ]
+}

@@ -16,6 +16,7 @@ from collections.abc import Awaitable, Callable, Collection, Generator, Mapping,
 from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import quote
@@ -71,6 +72,12 @@ from lib.backends.image_errors import ImageCapabilityError
 from lib.backends.video_backends.metering import video_usage
 from lib.billing.metering import Usage
 from lib.config.url_utils import strip_base_url_version
+from lib.custom_provider.canvaspro_assets import (
+    CANVASPRO_ORIGIN,
+    upload_canvaspro_audio,
+    upload_canvaspro_image,
+    uses_canvaspro_assets,
+)
 from lib.custom_provider.declarative_image_inputs import (
     PreparedDeclarativeInputs,
     definition_image_slot_only_uses_url,
@@ -118,7 +125,10 @@ def _asset_payloads(context: Mapping[str, object]) -> frozenset[str]:
     payloads: set[str] = set()
     for value in inputs.values():
         candidates = value if isinstance(value, list) else [value]
-        payloads.update(item for item in candidates if isinstance(item, str) and item)
+        for item in candidates:
+            payload = item.get("data") if isinstance(item, Mapping) else item
+            if isinstance(payload, str) and payload:
+                payloads.add(payload)
     return frozenset(payloads)
 
 
@@ -428,6 +438,10 @@ class DeclarativeJobEngine[StateT: JobState]:
         """模型级图片 URL 偏好开关（供 ``#4215`` 将 ``data_uri`` 图片槽位覆写为外部图片 URL）。"""
         return self._prefer_image_url
 
+    @property
+    def publishes_reference_images(self) -> bool:
+        return uses_canvaspro_assets(self._base_url)
+
     def image_input_uses_url(self, slot: str) -> bool:
         """指定图片输入槽位在当前定义与模型偏好下是否存在需要外部图片 URL 的声明。"""
         return definition_image_slot_uses_url(
@@ -467,6 +481,12 @@ class DeclarativeJobEngine[StateT: JobState]:
                 task_id=task_id,
                 session_factory=self._external_image_session_factory,
                 data_root=self._external_image_data_root,
+                publish_image=partial(upload_canvaspro_image, api_key=self._api_key)
+                if self.publishes_reference_images
+                else None,
+                publish_audio=partial(upload_canvaspro_audio, api_key=self._api_key)
+                if self.publishes_reference_images
+                else None,
             )
             context = build_context(
                 {
@@ -668,12 +688,24 @@ class DeclarativeJobEngine[StateT: JobState]:
                 }
             ),
         )
+        body = rendered.body
+        files = None
+        if section.get("multipart_on_edit") and context.get("image_action") == "edits":
+            if not isinstance(body, Mapping):
+                raise DeclarativeRuntimeError("declarative_template_render_failed", detail="expected multipart fields")
+            files = [
+                (key, (None, str(item)))
+                for key, value in body.items()
+                for item in (value if isinstance(value, list) else [value])
+            ]
+            body = None
         return await request_with_scoped_credentials(
             client,
             rendered.method,
             rendered.url,
             headers=rendered.headers,
-            json=rendered.body if rendered.body is not None else None,
+            json=body,
+            files=files,
             auth_query=rendered.auth_query,
         )
 
@@ -805,6 +837,8 @@ class DeclarativeJobEngine[StateT: JobState]:
         trusted_origins: Collection[Origin],
     ) -> None:
         """把产物地址下载到 ``output_path``，体积超过 ``max_bytes`` 即中止。"""
+        if uses_canvaspro_assets(str(context["base_url"])) and url.startswith("/v1/tasks/"):
+            url = CANVASPRO_ORIGIN + url
         credential_origin = url_origin(url)
         rendered = (
             self._render({"method": "GET", "url": url}, context) if credential_origin in trusted_origins else None
@@ -897,6 +931,10 @@ class DeclarativeVideoBackend(ProviderJobIdPersistenceMixin):
 
     def image_input_uses_url(self, slot: str) -> bool:
         return self._engine.image_input_uses_url(slot)
+
+    @property
+    def publishes_reference_images(self) -> bool:
+        return self._engine.publishes_reference_images
 
     def image_input_skips_inline_compression(self, slot: str) -> bool:
         return self._engine.image_input_skips_inline_compression(slot)

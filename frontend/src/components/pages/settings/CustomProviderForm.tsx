@@ -43,6 +43,7 @@ import { ModelTable } from "./CustomProviderModelTable";
 import { DURATION_ERROR_KEY } from "./durationErrors";
 import { FetchModelsDialog, type FetchSelection } from "./FetchModelsDialog";
 import { ProviderModelList } from "./ProviderModelList";
+import { ProviderModelPackageImport } from "./ProviderModelPackageDialog";
 import {
   isComfyuiEndpoint,
   isComfyuiProtocol,
@@ -70,6 +71,18 @@ import {
 
 function customProviderKey(id: number): string {
   return `custom-${id}`;
+}
+
+interface DiscoveryConnection {
+  discovery_format: DiscoveryFormat;
+  base_url: string;
+  api_key: string;
+}
+
+async function discoverFromConnection(connection: DiscoveryConnection, signal: AbortSignal): Promise<FetchProviderModelsResponse> {
+  const result = await API.discoverModels(connection, { signal });
+  const mediaMap = useEndpointCatalogStore.getState().endpointToMediaType;
+  return { ...result, models: result.models.map((model) => discoveredToFetched(model, (endpoint) => mediaMap[endpoint])) };
 }
 
 const DISCOVERY_FORMAT_OPTIONS: { value: DiscoveryFormat; labelKey: string }[] = [
@@ -133,8 +146,8 @@ export function CustomProviderForm({
     [catalogInitialized, catalogEndpoints, formatOf],
   );
 
-  const deletedRef = useRef(false);
-  const allowNavigation = useCallback(() => deletedRef.current, []);
+  const allowNavigationRef = useRef(false);
+  const allowNavigation = useCallback(() => allowNavigationRef.current, []);
 
   const save = useCallback(
     async (
@@ -249,6 +262,13 @@ export function CustomProviderForm({
   const discoveryFormat = formatOf(value);
   const isComfyui = isComfyuiProtocol(discoveryFormat);
   const models = useMemo(() => deriveModels(value), [deriveModels, value]);
+  const [modelListRevision, setModelListRevision] = useState(0);
+  const handlePackageSaved = (provider: CustomProviderInfo, appliedDraftKey?: string) => {
+    if (!existing) allowNavigationRef.current = true;
+    if (appliedDraftKey) setValue((prev) => prev.apiKey.trim() === appliedDraftKey ? { ...prev, apiKey: "" } : prev);
+    setModelListRevision((revision) => revision + 1);
+    onSaved(provider);
+  };
 
   const setField = useCallback(
     <K extends keyof CustomProviderFormValue>(key: K, next: CustomProviderFormValue[K]) =>
@@ -285,40 +305,47 @@ export function CustomProviderForm({
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const showError = useCallback((msg: string) => useAppStore.getState().pushToast(msg, "error"), []);
 
-  const baseUrlChanged = !!existing && value.baseUrl.trim() !== existing.base_url.trim();
-  const useStoredCredential = !!existing && !value.apiKey && !baseUrlChanged && !value.noApiKey;
+  const baseUrl = value.baseUrl.trim();
+  const draftKey = value.apiKey.trim();
+  const savedBaseUrl = existing?.base_url.trim();
+  const savedProviderId = existing?.id;
+  const hasStoredCredential = Boolean(existing?.api_key_masked);
+  const baseUrlChanged = savedBaseUrl !== undefined && baseUrl !== savedBaseUrl;
+  const useStoredCredential = hasStoredCredential && !draftKey && !baseUrlChanged && !value.noApiKey;
   const keyOptional = value.noApiKey || isComfyui;
 
   const checkConnectionInputs = () => {
-    if (!value.baseUrl) {
+    if (!baseUrl) {
       showError(t("fill_base_url_first"));
       return false;
     }
-    if (!useStoredCredential && !keyOptional && !value.apiKey) {
+    if (!useStoredCredential && !keyOptional && !draftKey) {
       showError(t(baseUrlChanged ? "base_url_changed_reenter_key" : "fill_api_key_first"));
       return false;
     }
     return true;
   };
 
-  const [fetchConnection, setFetchConnection] = useState<{
-    discovery_format: DiscoveryFormat;
-    base_url: string;
-    api_key: string;
-  } | null>(null);
+  const [fetchConnection, setFetchConnection] = useState<DiscoveryConnection | null>(null);
   const openFetch = () => {
     if (!checkConnectionInputs()) return;
-    setFetchConnection({ discovery_format: discoveryFormat, base_url: value.baseUrl, api_key: value.apiKey });
+    setFetchConnection({ discovery_format: discoveryFormat, base_url: baseUrl, api_key: draftKey });
   };
   const loadFetched = useCallback(
     async (signal: AbortSignal): Promise<FetchProviderModelsResponse> => {
       if (!fetchConnection) return { models: [], not_applicable: false, reason: null };
-      const res = await API.discoverModels(fetchConnection, { signal });
-      const mediaMap = useEndpointCatalogStore.getState().endpointToMediaType;
-      return { ...res, models: res.models.map((m) => discoveredToFetched(m, (endpoint) => mediaMap[endpoint])) };
+      return discoverFromConnection(fetchConnection, signal);
     },
     [fetchConnection],
   );
+  const loadExistingFetched = useCallback(async (signal: AbortSignal): Promise<FetchProviderModelsResponse> => {
+    if (baseUrlChanged) throw new Error(t("cp_fetch_save_address_first"));
+    if (draftKey) return discoverFromConnection({ discovery_format: discoveryFormat, base_url: baseUrl, api_key: draftKey }, signal);
+    if (useStoredCredential && savedProviderId !== undefined) {
+      return API.discoverProviderModels(customProviderKey(savedProviderId), { signal });
+    }
+    throw new Error(t("fill_api_key_first"));
+  }, [baseUrl, baseUrlChanged, discoveryFormat, draftKey, savedProviderId, t, useStoredCredential]);
   const isFetchedAdded = useCallback(
     (fetched: FetchedProviderModel) => models.some((m) => m.model_id.trim() === fetched.model_id),
     [models],
@@ -350,8 +377,8 @@ export function CustomProviderForm({
           ? await API.checkCustomConnectivityById(existing.id)
           : await API.checkCustomConnectivity({
               discovery_format: discoveryFormat,
-              base_url: value.baseUrl,
-              api_key: value.apiKey,
+              base_url: baseUrl,
+              api_key: draftKey,
             });
       setTestResult(res);
     } catch (e) {
@@ -412,7 +439,7 @@ export function CustomProviderForm({
     try {
       await API.deleteCustomProvider(existing.id);
       useCapabilitiesStore.getState().invalidate();
-      deletedRef.current = true;
+      allowNavigationRef.current = true;
       setConfirmDelete(false);
       onDeleted?.();
     } catch (e) {
@@ -488,6 +515,15 @@ export function CustomProviderForm({
   return (
     <DetailPane header={header} footer={<SaveBar unit={unit} className="max-w-6xl" />}>
       <div className="flex flex-col gap-10 px-6 py-6">
+        <div>
+          <ProviderModelPackageImport
+            existing={existing}
+            draftKey={draftKey}
+            draftBaseUrl={baseUrl}
+            disabled={unit.status === "saving"}
+            onSaved={handlePackageSaved}
+          />
+        </div>
         <section aria-labelledby={connectionHeadingId} className="flex max-w-178 flex-col gap-4">
           <h3 id={connectionHeadingId} className="text-base font-medium">
             {t("cp_connection_heading")}
@@ -633,10 +669,12 @@ export function CustomProviderForm({
         {existing ? (
           <div className="max-w-178">
             <ProviderModelList
+              key={modelListRevision}
               providerId={customProviderKey(existing.id)}
               providerName={existing.display_name}
               custom={{ id: existing.id, baseUrl: existing.base_url, protocol: existing.discovery_format }}
               initialModelId={focusModelId}
+              loadDiscoveredModels={loadExistingFetched}
               onModelsChanged={refreshAfterModelChange}
               providerMultiplier={savedMultiplier.multiplier}
             />

@@ -3494,6 +3494,14 @@ class API {
     return this.request("/custom-providers", { method: "POST", body: JSON.stringify(data) });
   }
 
+  static async importProviderModelPackage(data: {
+    package: unknown;
+    provider_id?: number;
+    api_key?: string;
+  }): Promise<CustomProviderInfo | { needs_key: true }> {
+    return this.request("/custom-providers/import-package", { method: "POST", body: JSON.stringify(data) });
+  }
+
   static async getCustomProvider(id: number, options: { signal?: AbortSignal } = {}): Promise<CustomProviderInfo> {
     return this.request(`/custom-providers/${id}`, { signal: options.signal });
   }

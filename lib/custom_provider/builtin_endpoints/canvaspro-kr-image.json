@@ -1,0 +1,93 @@
+{
+  "kind": "declarative",
+  "schema_version": "1.0.0",
+  "media_type": "image",
+  "meta": {
+    "name": "CanvasProAI KR Images",
+    "author": "ArcReel",
+    "version": "1.0.0"
+  },
+  "auth": {
+    "headers": {
+      "Authorization": "Bearer {{ api_key }}"
+    }
+  },
+  "inputs": {
+    "refs": {
+      "source": "reference_images",
+      "encoding": "url"
+    }
+  },
+  "defaults": {
+    "aspect_ratio": "1:1",
+    "resolution": "1K"
+  },
+  "submit": {
+    "method": "POST",
+    "url": "{{ base_url }}/kr/v1/images/{{ image_action }}",
+    "body": {
+      "model": "{{ model }}",
+      "prompt": "{{ prompt }}",
+      "size": "{{ aspect_ratio }}",
+      "image_size": "{{ resolution }}",
+      "n": 1,
+      "image_url[]": [
+        {
+          "$each": {
+            "in": "inputs.refs",
+            "as": "ref",
+            "item": "{{ ref }}"
+          }
+        }
+      ]
+    },
+    "extract": {
+      "task_id": [
+        "$.task_id"
+      ],
+      "error": [
+        "$.error.message",
+        "$.error",
+        "$.message"
+      ]
+    },
+    "multipart_on_edit": true
+  },
+  "poll": {
+    "method": "GET",
+    "url": "{{ base_url }}/kr/v1/images/tasks/{{ task_id }}",
+    "expire_on_404": false,
+    "extract": {
+      "image_url": [
+        "$.data[0].url",
+        "$.artifacts[0].content_url",
+        "$.content_url"
+      ],
+      "status": [
+        "$.status"
+      ],
+      "error": [
+        "$.error.message",
+        "$.error",
+        "$.message"
+      ],
+      "failure": [
+        "$.error.message",
+        "$.error",
+        "$.message"
+      ]
+    }
+  },
+  "status_map": {
+    "processing": "running",
+    "in_progress": "running",
+    "completed": "succeeded",
+    "expired": "failed",
+    "cancelled": "failed"
+  },
+  "capabilities": {
+    "text_to_image": true,
+    "image_to_image": true,
+    "max_reference_images": 16
+  }
+}

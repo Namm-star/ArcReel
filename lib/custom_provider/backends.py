@@ -190,6 +190,10 @@ class CustomImageBackend:
     def external_image_session_factory(self) -> object:
         return getattr(self._delegate, "external_image_session_factory", None)
 
+    @property
+    def publishes_reference_images(self) -> bool:
+        return getattr(self._delegate, "publishes_reference_images", False) is True
+
     def with_prefer_image_url(self, prefer_image_url: bool) -> CustomImageBackend:
         rebind = getattr(self._delegate, "with_prefer_image_url", None)
         if not callable(rebind):
@@ -357,6 +361,10 @@ class CustomVideoBackend:
     @property
     def external_image_session_factory(self) -> object:
         return getattr(self._delegate, "external_image_session_factory", None)
+
+    @property
+    def publishes_reference_images(self) -> bool:
+        return getattr(self._delegate, "publishes_reference_images", False) is True
 
     def with_prefer_image_url(self, prefer_image_url: bool) -> CustomVideoBackend:
         rebind = getattr(self._delegate, "with_prefer_image_url", None)

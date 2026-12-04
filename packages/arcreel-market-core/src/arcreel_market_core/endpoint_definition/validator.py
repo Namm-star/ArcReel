@@ -71,10 +71,11 @@ BASE_VARIABLES = frozenset(
         "seed",
         "width",
         "height",
+        "video_mode",
     }
 )
 
-ENUM_MAP_VARIABLES = frozenset({"duration", "aspect_ratio", "resolution", "generate_audio"})
+ENUM_MAP_VARIABLES = frozenset({"duration", "aspect_ratio", "resolution", "generate_audio", "video_mode"})
 
 DEFAULT_VALUE_TYPES: dict[str, type] = {
     "duration": int,
@@ -118,9 +119,18 @@ MEDIA_TYPE_RULES: Mapping[str, MediaTypeRules] = {
         required_capabilities=(),
     ),
     "image": MediaTypeRules(
-        variables=frozenset({"base_url", "model", "prompt", "aspect_ratio", "resolution", "seed", "width", "height"}),
+        variables=frozenset(
+            {"base_url", "model", "prompt", "aspect_ratio", "resolution", "seed", "width", "height", "image_action"}
+        ),
         enum_map_variables=frozenset({"aspect_ratio", "resolution"}),
-        default_value_types={"aspect_ratio": str, "resolution": str, "seed": int},
+        default_value_types={
+            "aspect_ratio": str,
+            "resolution": str,
+            "seed": int,
+            "max_image_pixels": int,
+            "max_image_long_edge": int,
+            "image_size_step": int,
+        },
         input_sources=frozenset({"reference_images"}),
         capabilities=frozenset({"text_to_image", "image_to_image", "max_reference_images"}),
         artifact_keys=("image_url", "image_b64"),
@@ -562,7 +572,9 @@ class _SemanticChecker:
             if source not in self._rules.input_sources:
                 self.errors.append(self._media_type_mismatch(join_path(join_path("inputs", name), "source"), source))
             encoding = str(declaration.get("encoding"))
-            if encoding == "url" and source not in IMAGE_INPUT_SOURCES:
+            if (encoding in {"url", "inline_data"} and source not in IMAGE_INPUT_SOURCES) or (
+                encoding == "temporary_url" and source != "reference_audio_files"
+            ):
                 self._error(
                     join_path(join_path("inputs", name), "encoding"),
                     DefinitionErrorCode.INPUT_ENCODING_NOT_ALLOWED,

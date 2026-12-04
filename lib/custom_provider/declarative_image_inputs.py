@@ -17,7 +17,7 @@ import asyncio
 import logging
 import mimetypes
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -29,6 +29,7 @@ from arcreel_market_core.endpoint_definition import (
     effective_input_encoding,
     encode_inputs,
 )
+from arcreel_market_core.endpoint_definition.template_engine import EncodedAsset
 from arcreel_market_core.video_backend_contract import VideoCapabilityError
 from lib.backends.backend_runtime import read_reference_images, read_video_image_slots
 from lib.backends.external_image_inputs import (
@@ -71,7 +72,7 @@ logger = logging.getLogger(__name__)
 class PreparedDeclarativeInputs:
     """一次声明式提交准备好的模板输入与本次签发的外部图片租约。"""
 
-    encoded: dict[str, str | list[str] | None]
+    encoded: dict[str, EncodedAsset | list[EncodedAsset] | None]
     lease_ids: tuple[str, ...] = ()
     session_factory: AsyncSessionFactory | None = None
 
@@ -179,6 +180,8 @@ async def prepare_declarative_inputs(
     task_id: str | None = None,
     session_factory: AsyncSessionFactory | None = None,
     data_root: Path | None = None,
+    publish_image: Callable[[Path], Awaitable[str]] | None = None,
+    publish_audio: Callable[[Path], Awaitable[str]] | None = None,
 ) -> PreparedDeclarativeInputs:
     """判定各槽位实际传输方式，按需签发外部图片 URL 或读取内联字节，并交给 ``encode_inputs`` 渲染。"""
     declarations: Mapping[str, Mapping[str, Any]] = definition.get("inputs") or {}
@@ -221,7 +224,10 @@ async def prepare_declarative_inputs(
     issued_lease_ids: list[str] = []
     resolved_factory: AsyncSessionFactory | None = None
 
-    if url_targets:
+    if publish_image is not None:
+        for source_name, slot_index, path in url_targets:
+            issued_urls_by_slot[(source_name, slot_index)] = await publish_image(path)
+    elif url_targets:
         adapter = _require_supply_adapter()
         active_ctx = active_external_image_lease_context()
         resolved_factory = (
@@ -269,18 +275,23 @@ async def prepare_declarative_inputs(
         )
         raw_audio = assets.get("reference_audio_files")
         audio_paths = raw_audio if isinstance(raw_audio, list) else []
+        audio_urls: list[str] = []
+        if "reference_audio_files" in url_sources and audio_paths:
+            if publish_audio is None:
+                raise ValueError("This provider does not supply temporary reference audio URLs")
+            audio_urls = [await publish_audio(path) for path in audio_paths]
         audio_data = (
             await asyncio.to_thread(_audio_assets, audio_paths) if "reference_audio_files" in inline_sources else None
         )
 
-        encoded: dict[str, str | list[str] | None] = {}
+        encoded: dict[str, EncodedAsset | list[EncodedAsset] | None] = {}
         for name, declaration in declarations.items():
             source = str(declaration["source"])
             eff = eff_encodings[name]
             raw_val = assets.get(source)
             prepared_asset: AssetData | str | Sequence[AssetData | str] | None
             if source == "reference_audio_files":
-                prepared_asset = audio_data
+                prepared_asset = (audio_urls or None) if eff == "url" else audio_data
             elif source == "reference_images":
                 if not ref_paths:
                     prepared_asset = None

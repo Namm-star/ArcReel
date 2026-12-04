@@ -109,10 +109,24 @@ class SystemSettingRepository:
 
     async def lock_audio_group(self) -> None:
         """串行化全局旁白配置的读改写，首次写入时模型行可能尚不存在。"""
+        await self.lock_key("default_audio_backend")
+
+    async def lock_key(self, key: str) -> None:
         insert = pg_insert if self.session.get_bind().dialect.name == "postgresql" else sqlite_insert
-        stmt = insert(SystemSetting).values(key="default_audio_backend", value="", updated_at=datetime.now(UTC))
+        stmt = insert(SystemSetting).values(key=key, value="", updated_at=datetime.now(UTC))
         await self.session.execute(
             stmt.on_conflict_do_update(index_elements=[SystemSetting.key], set_={"value": SystemSetting.value})
+        )
+
+    async def set_if_blank(self, key: str, value: str) -> None:
+        insert = pg_insert if self.session.get_bind().dialect.name == "postgresql" else sqlite_insert
+        stmt = insert(SystemSetting).values(key=key, value=value, updated_at=datetime.now(UTC))
+        await self.session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[SystemSetting.key],
+                set_={"value": stmt.excluded.value, "updated_at": stmt.excluded.updated_at},
+                where=SystemSetting.value == "",
+            )
         )
 
     async def get_prefixed(self, prefix: str) -> dict[str, str]:

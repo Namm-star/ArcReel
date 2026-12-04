@@ -5,7 +5,8 @@ __pycache__
 node_modules
 frontend/node_modules
 .env
-.env.local
+**/.env
+**/.env.*
 CLAUDE.local.md
 *.db
 projects/

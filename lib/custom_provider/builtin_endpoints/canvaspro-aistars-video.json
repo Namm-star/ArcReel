@@ -1,0 +1,123 @@
+{
+  "kind": "declarative",
+  "schema_version": "1.0.0",
+  "media_type": "video",
+  "meta": {
+    "name": "CanvasProAI Aistars Video",
+    "author": "ArcReel",
+    "version": "1.0.0"
+  },
+  "auth": {
+    "headers": {
+      "Authorization": "Bearer {{ api_key }}"
+    }
+  },
+  "inputs": {
+    "first_frame": {
+      "source": "start_image",
+      "encoding": "url"
+    },
+    "last_frame": {
+      "source": "end_image",
+      "encoding": "url"
+    },
+    "refs": {
+      "source": "reference_images",
+      "encoding": "url"
+    },
+    "audios": {
+      "source": "reference_audio_files",
+      "encoding": "temporary_url"
+    }
+  },
+  "enum_maps": {
+    "video_mode": {
+      "text": "text2video",
+      "first_frame": "image2video",
+      "first_last": "frames2video",
+      "reference": "image2video"
+    }
+  },
+  "submit": {
+    "method": "POST",
+    "url": "{{ base_url }}/aistars/v1/videos",
+    "body": {
+      "model": "{{ model }}",
+      "prompt": "{{ prompt }}",
+      "aspect_ratio": "{{ aspect_ratio }}",
+      "resolution": "{{ resolution }}",
+      "seconds": "{{ duration }}",
+      "images": [
+        "{{ inputs.first_frame }}",
+        "{{ inputs.last_frame }}",
+        {
+          "$each": {
+            "in": "inputs.refs",
+            "as": "ref",
+            "item": "{{ ref }}"
+          }
+        }
+      ],
+      "mode": "{{ video_mode }}",
+      "audios": [
+        {
+          "$each": {
+            "in": "inputs.audios",
+            "as": "audio",
+            "item": "{{ audio }}"
+          }
+        }
+      ]
+    },
+    "extract": {
+      "task_id": [
+        "$.id"
+      ],
+      "error": [
+        "$.error.message",
+        "$.error",
+        "$.message"
+      ]
+    }
+  },
+  "poll": {
+    "method": "GET",
+    "url": "{{ base_url }}/aistars/v1/tasks/{{ task_id }}",
+    "expire_on_404": false,
+    "extract": {
+      "video_url": [
+        "$.content_url",
+        "$.artifacts[0].content_url"
+      ],
+      "status": [
+        "$.status"
+      ],
+      "error": [
+        "$.error.message",
+        "$.error",
+        "$.message"
+      ],
+      "failure": [
+        "$.error.message",
+        "$.error",
+        "$.message"
+      ]
+    }
+  },
+  "status_map": {
+    "processing": "running",
+    "in_progress": "running",
+    "completed": "succeeded",
+    "expired": "failed",
+    "cancelled": "failed"
+  },
+  "capabilities": {
+    "max_prompt_chars": 10000,
+    "audio_track": "always_on",
+    "first_frame": true,
+    "last_frame": true,
+    "max_reference_images": 10,
+    "reference_audio_mode": "direct",
+    "max_reference_audio_count": 5
+  }
+}

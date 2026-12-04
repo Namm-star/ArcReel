@@ -276,6 +276,22 @@ Grok TTS 的配音语速范围是 0.7～1.5。超出范围时合成任务在提�
 
 在「设置 → 供应商」添加自定义供应商，填写接口地址、凭证与模型发现协议。从供应商获取模型或手动添加，再在[模型设置](#model-settings)里核对媒体类型、模型 ID 和调用端点。模型发现协议用于列出模型和检查连通性。实际生成使用各模型挂接的调用端点。
 
+### 导入模型配置包
+
+在「设置 → 供应商」打开自定义供应商详情，点击「导入配置」并选择 UTF-8 JSON 文件。已有密钥时，选完文件就开始导入。首次接入时，按弹窗提示填一次密钥。导入会按 `model_id` 添加或更新包内模型，包外模型继续保留。更新已有供应商时，配置包的地址和发现协议须与保存的设置一致。
+
+启用的模型按调用端点和实际能力进入各功能的模型列表。导入时自动填充尚未设置的默认模型，优先使用包里标记为默认的兼容模型。已有的全局默认和项目单独选择继续生效。
+
+已有供应商可以使用刚填写的密钥「获取模型」，无需先保存密钥。修改接口地址后，先保存新地址再获取模型。
+
+v1 文件使用 `schema_version: 1`、`display_name`、`base_url`、`discovery_format` 和 `models`。发现协议可填 `openai`、`google` 或 `comfyui`。每个模型必填 `model_id` 和 `endpoint`。`display_name` 缺省时使用型号 ID，`is_enabled` 默认开启，`is_default` 默认关闭。可选字段为 `resolution`、`capability_overrides`、`path_overrides`、`multiplier`、`entry_binding` 和 `image_input_mode`。`agent_model` 可指定一个包内已启用且经供应商确认支持 Anthropic Messages 的文本模型。它会加入 ArcReel Agent，在尚无生效凭证时自动启用。导入音频模型时，`narration_voice` 可指定供应商的音色 ID。调用端点键以当前实例为准，API Key 由界面单独填写。
+
+首次使用 CanvasProAI 时，在模型供应商列表选择 **CanvasProAI**，填入自己的 API Key，点击 **启用 CanvasProAI**。应用会导入内置配置包并按用途提供模型选项。后续可在自定义供应商详情中通过 **导入配置** 更新配置包。
+
+内置包收录调用手册中的 452 个型号，按已公布的协议配置文本、图片和视频端点。仅支持参考视频输入的型号会保留在列表中，默认禁用。模型权限和实际计费以 [CanvasProAI](https://api.canvasproai.com/docs) 为准。
+
+需要公网素材地址的线路会使用 [CanvasProAI 临时素材接口](https://api.canvasproai.com/new-api-temporary-assets-guide.html) 上传本地参考素材，取得就绪 URL 后提交生成。
+
 优先选供应商明确支持的调用端点。私有网关仅兼容部分协议时，用[预览请求与测试连接](#custom-endpoint-tests)验证准备使用的输入，例如参考图、首尾帧和参考音频。测试连接会真实生成并可能计费。
 
 **选择或适配调用端点**

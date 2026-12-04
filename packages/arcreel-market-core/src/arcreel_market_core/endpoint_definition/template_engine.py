@@ -31,6 +31,7 @@ _TIER_SHORT_EDGE_BY_MEDIA_TYPE: Mapping[str, dict[str, int]] = {
 }
 
 IMAGE_INPUT_SOURCES = frozenset({"start_image", "end_image", "reference_images"})
+EncodedAsset = str | dict[str, str]
 
 
 def effective_input_encoding(declaration: Mapping[str, Any], *, prefer_url: bool = False) -> str:
@@ -42,7 +43,7 @@ def effective_input_encoding(declaration: Mapping[str, Any], *, prefer_url: bool
     """
     encoding = str(declaration["encoding"])
     source = str(declaration.get("source", ""))
-    if encoding == "url":
+    if encoding in {"url", "temporary_url"}:
         return "url"
     if encoding == "data_uri" and prefer_url and source in IMAGE_INPUT_SOURCES:
         return "url"
@@ -80,12 +81,12 @@ def encode_inputs(
     assets: Mapping[str, AssetData | str | Sequence[AssetData | str] | None],
     *,
     prefer_url: bool = False,
-) -> dict[str, str | list[str] | None]:
+) -> dict[str, EncodedAsset | list[EncodedAsset] | None]:
     """按 inputs 声明把素材编码为 data URI、裸 base64，或透传运行时已准备好的图片 URL / 素材引用字符串。
 
     本包保持纯函数边界，绝不接触存储凭证、数据库或签名逻辑：URL 槽位只渲染调用方已准备好的字符串值。
     """
-    encoded: dict[str, str | list[str] | None] = {}
+    encoded: dict[str, EncodedAsset | list[EncodedAsset] | None] = {}
     for name, declaration in declarations.items():
         source = str(declaration["source"])
         encoding = effective_input_encoding(declaration, prefer_url=prefer_url)
@@ -115,17 +116,35 @@ def build_context(
     for name, value in (defaults or {}).items():
         if context.get(name) is None:
             context[name] = value
-    context["inputs"] = dict(inputs or {})
+    selected_inputs = dict(inputs or {})
+    context["inputs"] = selected_inputs
+    if media_type == "image":
+        context["image_action"] = "edits" if any(selected_inputs.values()) else "generations"
+    else:
+        context["video_mode"] = (
+            "first_last"
+            if selected_inputs.get("last_frame")
+            else "reference"
+            if selected_inputs.get("refs") or selected_inputs.get("audios")
+            else "first_frame"
+            if selected_inputs.get("first_frame")
+            else "text"
+        )
     aspect_ratio = context.get("aspect_ratio")
     if isinstance(aspect_ratio, str):
         resolution = context.get("resolution")
+        max_pixels = context.get("max_image_pixels") if media_type == "image" else None
+        max_edge = context.get("max_image_long_edge") if media_type == "image" else None
+        size_step = context.get("image_size_step", 8) if media_type == "image" else 8
         width, height = aspect_size(
             aspect_ratio,
             resolution_to_short_edge(
                 resolution if isinstance(resolution, str) else None,
                 tier_map=_TIER_SHORT_EDGE_BY_MEDIA_TYPE[media_type],
             ),
-            round_to=8,
+            round_to=size_step if isinstance(size_step, int) else 8,
+            max_total_pixels=max_pixels if isinstance(max_pixels, int) else None,
+            max_long_edge=max_edge if isinstance(max_edge, int) else None,
         )
         context["width"] = width
         context["height"] = height
@@ -169,7 +188,7 @@ def render_request(
     )
 
 
-def _encode_asset(asset: AssetData | str, encoding: str, *, source: str = "", name: str = "") -> str:
+def _encode_asset(asset: AssetData | str, encoding: str, *, source: str = "", name: str = "") -> EncodedAsset:
     if encoding == "url":
         if isinstance(asset, str) and asset.strip():
             return asset
@@ -181,10 +200,13 @@ def _encode_asset(asset: AssetData | str, encoding: str, *, source: str = "", na
             raise TemplateRenderError(DefinitionErrorCode.UNKNOWN_ASSET_ENCODING, encoding=encoding)
         payload = base64.b64encode(asset.content).decode("ascii")
         return f"data:{asset.mime_type};base64,{payload}"
-    if encoding == "base64":
+    if encoding in {"base64", "inline_data"}:
         if not isinstance(asset, AssetData):
             raise TemplateRenderError(DefinitionErrorCode.UNKNOWN_ASSET_ENCODING, encoding=encoding)
-        return base64.b64encode(asset.content).decode("ascii")
+        payload = base64.b64encode(asset.content).decode("ascii")
+        if encoding == "inline_data":
+            return {"mimeType": asset.mime_type, "data": payload}
+        return payload
     raise TemplateRenderError(DefinitionErrorCode.UNKNOWN_ASSET_ENCODING, encoding=encoding)
 
 

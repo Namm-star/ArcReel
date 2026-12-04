@@ -170,6 +170,75 @@ describe("CustomProviderForm", () => {
     vi.spyOn(API, "listProviderModels").mockResolvedValue({ models: [], discoverable: false });
   });
 
+  it("fetches models with the key just entered on an existing provider, without saving it", async () => {
+    vi.mocked(API.listProviderModels).mockResolvedValue({ models: [], discoverable: true });
+    const discoverDraft = vi.spyOn(API, "discoverModels").mockResolvedValue({
+      models: [discovered("relay-model")], not_applicable: false, reason: null,
+    });
+    const discoverSaved = vi.spyOn(API, "discoverProviderModels");
+    const update = vi.spyOn(API, "fullUpdateCustomProvider");
+    renderForm({ existing: { ...provider([]), api_key_masked: "" } });
+
+    fireEvent.change(screen.getByLabelText("密钥"), { target: { value: " relay-draft-key " } });
+    fireEvent.click(await screen.findByRole("button", { name: "获取模型" }));
+    expect(await screen.findByText("relay-model")).toBeInTheDocument();
+    expect(discoverDraft).toHaveBeenCalledWith({
+      discovery_format: "openai", base_url: "https://api.example.invalid", api_key: "relay-draft-key",
+    }, { signal: expect.any(AbortSignal) });
+    expect(discoverSaved).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("saves the key entered on the provider form together with the imported models and refreshes the list", async () => {
+    vi.mocked(API.listProviderModels)
+      .mockResolvedValueOnce({ models: [], discoverable: true })
+      .mockResolvedValue({ models: [listItem("relay-model")], discoverable: true });
+    const existing = { ...provider([]), api_key_masked: "" };
+    const updated = provider([model(1, "relay-model")]);
+    const importPackage = vi.spyOn(API, "importProviderModelPackage").mockResolvedValue(updated);
+    const { onSaved } = renderForm({ existing });
+    const rawPackage = JSON.stringify({
+      schema_version: 1,
+      display_name: existing.display_name,
+      base_url: existing.base_url,
+      discovery_format: "openai",
+      models: [{ model_id: "relay-model", endpoint: "openai-chat" }],
+    });
+    const file = Object.assign(new File([rawPackage], "provider.json"), { text: async () => rawPackage });
+
+    fireEvent.change(screen.getByLabelText("密钥"), { target: { value: "relay-draft-key" } });
+    expect(screen.getByRole("button", { name: "导入配置" })).toBeEnabled();
+    fireEvent.change(screen.getByLabelText("配置文件"), { target: { files: [file] } });
+
+    expect(await screen.findByRole("button", { name: /relay-model/ })).toBeInTheDocument();
+    expect(importPackage).toHaveBeenCalledWith({
+      provider_id: existing.id,
+      api_key: "relay-draft-key",
+      package: JSON.parse(rawPackage),
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onSaved).toHaveBeenCalledWith(updated);
+    expect(screen.getByLabelText("密钥")).toHaveValue("");
+  });
+
+  it("uses the selected file immediately and prompts for a key only if the server needs one", async () => {
+    const importPackage = vi.spyOn(API, "importProviderModelPackage")
+      .mockResolvedValueOnce({ needs_key: true })
+      .mockResolvedValueOnce(provider([]));
+    renderForm();
+    const config = { base_url: "https://api.example.invalid" };
+    const rawPackage = JSON.stringify(config);
+    const file = Object.assign(new File([rawPackage], "provider.json"), { text: async () => rawPackage });
+    fireEvent.change(screen.getByLabelText("配置文件"), { target: { files: [file] } });
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent(config.base_url);
+    fireEvent.change(within(dialog).getByLabelText("API Key"), { target: { value: "relay-key" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "导入配置" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(importPackage).toHaveBeenLastCalledWith({ package: config, api_key: "relay-key", provider_id: undefined });
+  });
+
   it("blocks the save and names the missing field in the save bar when the provider name is empty", async () => {
     const { onSaved } = renderForm();
     fillRequiredFields();

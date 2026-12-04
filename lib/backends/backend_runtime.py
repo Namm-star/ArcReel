@@ -14,7 +14,7 @@ import io
 import logging
 import re
 import subprocess
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast
@@ -671,7 +671,7 @@ class _Body:
     """一次请求的请求体。跟随重定向改写成 GET 或跨源续跳时整个丢掉，三个字段不会各丢一半。"""
 
     json: object | None = None
-    files: Mapping[str, Any] | None = None
+    files: Mapping[str, Any] | Sequence[tuple[str, Any]] | None = None
     data: Mapping[str, Any] | None = None
 
 
@@ -683,7 +683,7 @@ async def request_with_scoped_credentials(
     headers: Mapping[str, str] | None,
     json: object | None,
     auth_query: Mapping[str, str] | None = None,
-    files: Mapping[str, Any] | None = None,
+    files: Mapping[str, Any] | Sequence[tuple[str, Any]] | None = None,
     data: Mapping[str, Any] | None = None,
 ) -> httpx.Response:
     """发一次请求并自行逐跳跟随重定向，跳出本请求的源时卸掉 ``headers`` 里的凭证。

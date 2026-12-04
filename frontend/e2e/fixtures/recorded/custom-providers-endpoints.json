@@ -197,6 +197,48 @@
         ]
       },
       {
+        "key": "canvaspro-sync-image",
+        "media_type": "image",
+        "family": "canvaspro",
+        "kind": "python",
+        "source": "builtin",
+        "display_name_key": "endpoint_openai_images_display",
+        "display_name": null,
+        "request_method": "POST",
+        "request_path_template": "/v1/images/{generations,edits}",
+        "image_capabilities": [
+          "image_to_image",
+          "text_to_image"
+        ],
+        "end_image_capable": false,
+        "image_url_input_supported": false,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "generate",
+            "display_name_key": "cp_request_generate",
+            "default_path": "/images/generations",
+            "placeholders": [
+              "model"
+            ],
+            "base_url_rule": "append_v1"
+          },
+          {
+            "name": "edit",
+            "display_name_key": "cp_request_edit",
+            "default_path": "/images/edits",
+            "placeholders": [
+              "model"
+            ],
+            "base_url_rule": "append_v1"
+          }
+        ]
+      },
+      {
         "key": "openai-images-generations",
         "media_type": "image",
         "family": "openai",
@@ -2708,6 +2750,513 @@
               "model"
             ],
             "base_url_rule": "strip_version"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-aistars-image",
+        "media_type": "image",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI Aistars Images",
+        "request_method": "POST",
+        "request_path_template": "/aistars/v1/images/{{ image_action }}",
+        "image_capabilities": [
+          "image_to_image",
+          "text_to_image"
+        ],
+        "end_image_capable": false,
+        "image_url_input_supported": true,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/aistars/v1/images/{{ image_action }}",
+            "placeholders": [
+              "image_action",
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/aistars/v1/tasks/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-aistars-video-frames",
+        "media_type": "video",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI Aistars Video · Frames",
+        "request_method": "POST",
+        "request_path_template": "/aistars/v1/videos",
+        "image_capabilities": null,
+        "end_image_capable": true,
+        "image_url_input_supported": true,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/aistars/v1/videos",
+            "placeholders": [
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/aistars/v1/tasks/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-aistars-video",
+        "media_type": "video",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI Aistars Video",
+        "request_method": "POST",
+        "request_path_template": "/aistars/v1/videos",
+        "image_capabilities": null,
+        "end_image_capable": true,
+        "image_url_input_supported": true,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/aistars/v1/videos",
+            "placeholders": [
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/aistars/v1/tasks/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-hc-expanded-image",
+        "media_type": "image",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI HC GPT Images",
+        "request_method": "POST",
+        "request_path_template": "/hc-gpt/v1/images/{{ image_action }}",
+        "image_capabilities": [
+          "image_to_image",
+          "text_to_image"
+        ],
+        "end_image_capable": false,
+        "image_url_input_supported": true,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/hc-gpt/v1/images/{{ image_action }}",
+            "placeholders": [
+              "image_action",
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/hc-gpt/v1/images/tasks/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-hc-image",
+        "media_type": "image",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI HC Images",
+        "request_method": "POST",
+        "request_path_template": "/hc/v1/images/{{ image_action }}",
+        "image_capabilities": [
+          "image_to_image",
+          "text_to_image"
+        ],
+        "end_image_capable": false,
+        "image_url_input_supported": true,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/hc/v1/images/{{ image_action }}",
+            "placeholders": [
+              "image_action",
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/hc/v1/images/tasks/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-hc-token-image",
+        "media_type": "image",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI HC Token Images",
+        "request_method": "POST",
+        "request_path_template": "/hc-token/v1/images/{{ image_action }}",
+        "image_capabilities": [
+          "image_to_image",
+          "text_to_image"
+        ],
+        "end_image_capable": false,
+        "image_url_input_supported": true,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/hc-token/v1/images/{{ image_action }}",
+            "placeholders": [
+              "image_action",
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/hc-token/v1/images/tasks/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-hccn-video",
+        "media_type": "video",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI HC CN Video",
+        "request_method": "POST",
+        "request_path_template": "/hc-cn/v1/video/tasks",
+        "image_capabilities": null,
+        "end_image_capable": true,
+        "image_url_input_supported": true,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/hc-cn/v1/video/tasks",
+            "placeholders": [
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/hc-cn/v1/video/tasks/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-kr-gemini-image",
+        "media_type": "image",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI KR Gemini Images",
+        "request_method": "POST",
+        "request_path_template": "/kr/gemini/v1/images/generations",
+        "image_capabilities": [
+          "image_to_image",
+          "text_to_image"
+        ],
+        "end_image_capable": false,
+        "image_url_input_supported": false,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/kr/gemini/v1/images/generations",
+            "placeholders": [
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/kr/gemini/v1/images/tasks/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-kr-gpt-image",
+        "media_type": "image",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI KR GPT Images",
+        "request_method": "POST",
+        "request_path_template": "/kr/gpt/v1/images/{{ image_action }}",
+        "image_capabilities": [
+          "image_to_image",
+          "text_to_image"
+        ],
+        "end_image_capable": false,
+        "image_url_input_supported": true,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/kr/gpt/v1/images/{{ image_action }}",
+            "placeholders": [
+              "image_action",
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/kr/gpt/v1/images/tasks/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-kr-image",
+        "media_type": "image",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI KR Images",
+        "request_method": "POST",
+        "request_path_template": "/kr/v1/images/{{ image_action }}",
+        "image_capabilities": [
+          "image_to_image",
+          "text_to_image"
+        ],
+        "end_image_capable": false,
+        "image_url_input_supported": true,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/kr/v1/images/{{ image_action }}",
+            "placeholders": [
+              "image_action",
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/kr/v1/images/tasks/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-longtaitou-video",
+        "media_type": "video",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI Longtaitou Video",
+        "request_method": "POST",
+        "request_path_template": "/longtaitou/v1/videos",
+        "image_capabilities": null,
+        "end_image_capable": true,
+        "image_url_input_supported": true,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/longtaitou/v1/videos",
+            "placeholders": [
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/longtaitou/v1/videos/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
+          }
+        ]
+      },
+      {
+        "key": "canvaspro-suanli-video",
+        "media_type": "video",
+        "family": "canvaspro",
+        "kind": "declarative",
+        "source": "builtin",
+        "display_name_key": "",
+        "display_name": "CanvasProAI Suanli Video",
+        "request_method": "POST",
+        "request_path_template": "/suanli/v1/videos",
+        "image_capabilities": null,
+        "end_image_capable": false,
+        "image_url_input_supported": true,
+        "size_fixed": false,
+        "duration_fixed": false,
+        "duration_frame_rate_missing": false,
+        "duration_tier_empty": false,
+        "native_resolution": null,
+        "requests": [
+          {
+            "name": "submit",
+            "display_name_key": "cp_request_submit",
+            "default_path": "/suanli/v1/videos",
+            "placeholders": [
+              "model"
+            ],
+            "base_url_rule": "as_is"
+          },
+          {
+            "name": "poll",
+            "display_name_key": "cp_request_poll",
+            "default_path": "/suanli/v1/videos/{{ task_id }}",
+            "placeholders": [
+              "model",
+              "task_id"
+            ],
+            "base_url_rule": "as_is"
           }
         ]
       },

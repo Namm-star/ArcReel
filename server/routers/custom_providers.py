@@ -11,9 +11,10 @@ import logging
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import AfterValidator, BaseModel, Field, ValidationError, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from arcreel_catalog_core import CatalogEntry
@@ -30,9 +31,10 @@ from lib.capabilities.override_schema import LEGACY_AUDIO_KEYS, OVERRIDE_KEYS, s
 from lib.catalog.model_id import has_dot_segment
 from lib.catalog.query import binding_key, find_bound_entry
 from lib.config.model_setting_keys import PROJECT_MODEL_SETTING_KEYS
-from lib.config.repository import mask_secret
+from lib.config.repository import SystemSettingRepository, mask_secret
 from lib.config.resolver import VoiceConsistency, derive_voice_consistency
 from lib.config.tts import TTS_KEYS
+from lib.config.url_utils import InvalidAnthropicBaseUrlError, validate_anthropic_base_url
 from lib.custom_provider import is_custom_endpoint, make_provider_id
 from lib.custom_provider.capabilities import (
     custom_image_snapshot,
@@ -65,10 +67,11 @@ from lib.custom_provider.model_facts import (
     model_fact_value_matches,
     text_capability_snapshot,
 )
+from lib.custom_provider.model_package import apply_package_agent, apply_package_defaults
 from lib.custom_provider.path_overrides import BaseUrlRule, effective_path_overrides, path_problem
 from lib.db import get_async_session
 from lib.db.base import dt_to_iso
-from lib.db.models.custom_provider import CustomProviderModel
+from lib.db.models.custom_provider import CustomProvider, CustomProviderModel
 from lib.db.repositories.custom_endpoint_repo import CustomEndpointRepository
 from lib.db.repositories.custom_provider_repo import CustomProviderRepository
 from lib.infra.api_errors import BadRequestError
@@ -249,6 +252,59 @@ class FullUpdateProviderRequest(BaseModel):
     image_max_workers: MaxWorkers
     video_max_workers: MaxWorkers
     audio_max_workers: MaxWorkers
+
+
+class PackageModelInput(ModelInput):
+    model_config = ConfigDict(extra="forbid")
+    model_id: str = Field(min_length=1, max_length=128)
+    display_name: str = Field(min_length=1, max_length=128)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _default_display_name(cls, values: object) -> object:
+        if isinstance(values, dict) and "display_name" not in values and "model_id" in values:
+            return {**values, "display_name": values["model_id"]}
+        return values
+
+    @field_validator("model_id", "display_name")
+    @classmethod
+    def _validate_name(cls, value: str) -> str:
+        if not value.strip() or value != value.strip():
+            raise ValueError("expected a nonempty value without surrounding whitespace")
+        return value
+
+
+class ProviderModelPackage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    schema_version: Literal[1]
+    display_name: str = Field(min_length=1, max_length=128)
+    base_url: str
+    discovery_format: DiscoveryFormatLiteral
+    models: list[PackageModelInput] = Field(min_length=1)
+    agent_model: str | None = None
+    narration_voice: str | None = None
+
+    @field_validator("base_url")
+    @classmethod
+    def _validate_base_url(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or "?" in value
+            or "#" in value
+        ):
+            raise ValueError("expected an HTTP(S) provider URL without credentials, query or fragment")
+        return value
+
+
+class ImportProviderModelPackage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    package: ProviderModelPackage
+    provider_id: int | None = None
+    api_key: str | None = None
 
 
 class ConnectivityCheckRequest(BaseModel):
@@ -503,7 +559,7 @@ def _provider_to_response(
         display_name=provider.display_name,
         discovery_format=provider.discovery_format,
         base_url=provider.base_url,
-        api_key_masked=mask_secret(provider.api_key),
+        api_key_masked=mask_secret(provider.api_key) if provider.api_key.strip() else "",
         models=[
             _model_to_response(
                 m,
@@ -1356,6 +1412,117 @@ async def get_provider(
         models,
         await _read_endpoint_specs(session, models),
     )
+
+
+async def _package_provider(
+    repo: CustomProviderRepository,
+    body: ImportProviderModelPackage,
+    _t: Callable[..., str],
+) -> CustomProvider | None:
+    package = body.package
+
+    def matches(provider: CustomProvider) -> bool:
+        return (
+            provider.base_url.strip().rstrip("/") == package.base_url
+            and provider.discovery_format == package.discovery_format
+        )
+
+    if body.provider_id is not None:
+        provider = await repo.get_provider(body.provider_id)
+        if provider is None:
+            raise HTTPException(status_code=404, detail=_t("provider_not_found"))
+        if not matches(provider):
+            raise HTTPException(status_code=422, detail=_t("model_package_provider_mismatch"))
+        return provider
+    candidates = [provider for provider in await repo.list_providers() if matches(provider)]
+    if len(candidates) > 1:
+        raise HTTPException(status_code=409, detail=_t("model_package_provider_ambiguous"))
+    return candidates[0] if candidates else None
+
+
+class PackageCredentialRequired(BaseModel):
+    needs_key: Literal[True] = True
+
+
+@router.post("/import-package", response_model=ProviderResponse | PackageCredentialRequired)
+async def import_model_package(
+    request: Request,
+    _t: Translator,
+    session: AsyncSession = Depends(get_async_session),
+) -> ProviderResponse | PackageCredentialRequired:
+    try:
+        body = ImportProviderModelPackage.model_validate_json(await request.body())
+    except ValidationError as exc:
+        error = exc.errors(include_input=False, include_context=False)[0]
+        location = ".".join(str(part) for part in error["loc"]) or "JSON"
+        raise HTTPException(status_code=422, detail=_t("model_package_invalid", field=location)) from None
+
+    package = body.package
+    incoming: list[ModelInput] = list(package.models)
+    _check_duplicate_model_ids(incoming, _t)
+    await SystemSettingRepository(session).lock_key("provider_package_import_lock")
+    repo = CustomProviderRepository(session)
+    provider = await _package_provider(repo, body, _t)
+    api_key = (body.api_key or "").strip() or (provider.api_key if provider is not None else "")
+
+    specs = await _resolve_model_endpoint_specs(session, incoming, _t)
+    _check_unique_defaults(incoming, specs, _t)
+    _check_protocol_constraints(incoming, package.discovery_format, specs, _t)
+    current = {row.model_id: row for row in await repo.list_models(provider.id)} if provider else {}
+    _check_model_capability_overrides(incoming, _t, specs, current)
+    _check_model_path_overrides(incoming, specs, _t)
+    _check_model_image_input_mode(incoming, specs, _t)
+
+    agent_base_url = None
+    if package.agent_model:
+        if not any(
+            model.model_id == package.agent_model and model.is_enabled and specs[model.endpoint].media_type == "text"
+            for model in incoming
+        ):
+            raise HTTPException(status_code=422, detail=_t("model_package_invalid", field="package.agent_model"))
+        try:
+            agent_base_url = validate_anthropic_base_url(package.base_url)
+        except InvalidAnthropicBaseUrlError:
+            raise HTTPException(status_code=422, detail=_t("agent_base_url_invalid")) from None
+
+    if not api_key and (package.agent_model or not is_comfyui_protocol(package.discovery_format)):
+        await session.rollback()
+        return PackageCredentialRequired()
+
+    if provider is None:
+        provider = await repo.create_provider(package.display_name, package.discovery_format, package.base_url, api_key)
+    elif provider.api_key != api_key:
+        provider.api_key = api_key
+    imported: list[CustomProviderModel] = []
+    for model in incoming:
+        row = current.pop(model.model_id, None)
+        fields = model.to_db_dict(specs[model.endpoint])
+        if row is None:
+            row = CustomProviderModel(provider_id=provider.id, **fields)
+            session.add(row)
+        else:
+            for name, value in fields.items():
+                setattr(row, name, value)
+        imported.append(row)
+
+    imported_defaults = [model for model in incoming if model.is_default and model.is_enabled]
+    existing_defaults = [row for row in current.values() if row.is_default]
+    if imported_defaults and existing_defaults:
+        default_specs = {**await _read_endpoint_specs(session, existing_defaults), **specs}
+        for row in existing_defaults:
+            if row.endpoint in default_specs and any(
+                _default_group_conflicts(model, _row_to_input(row), default_specs) for model in imported_defaults
+            ):
+                row.is_default = False
+
+    await session.flush()
+    await apply_package_defaults(session, provider, imported, specs, package.narration_voice)
+    if package.agent_model and agent_base_url is not None:
+        await apply_package_agent(session, provider, package.agent_model, agent_base_url)
+    await session.commit()
+    await invalidate_provider_caches(request)
+    saved_models = await repo.list_models(provider.id)
+    return _provider_to_response(provider, saved_models, await _read_endpoint_specs(session, saved_models))
 
 
 @router.patch("/{provider_id}")

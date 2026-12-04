@@ -42,7 +42,7 @@ from lib.backends.image_backends.kling_model_path import KlingModelPathImageBack
 from lib.backends.image_backends.minimax import H3_EDITS_PATH as MINIMAX_H3_EDITS_PATH
 from lib.backends.image_backends.minimax import H3_GENERATIONS_PATH as MINIMAX_H3_GENERATIONS_PATH
 from lib.backends.image_backends.minimax import MiniMaxH3ImageBackend, MiniMaxImageBackend
-from lib.backends.image_backends.openai import OpenAIImageBackend
+from lib.backends.image_backends.openai import CanvasProSyncImageBackend, OpenAIImageBackend
 from lib.backends.image_backends.openai_chat import OpenAIChatImageBackend
 from lib.backends.image_backends.openrouter import IMAGES_PATH as OPENROUTER_IMAGES_PATH
 from lib.backends.image_backends.openrouter import MODELS_PATH as OPENROUTER_MODELS_PATH
@@ -414,10 +414,14 @@ def _build_anthropic_messages(
 
 
 def _build_openai_images(
-    provider, model_id: str, path_overrides: PathOverrides = NO_PATH_OVERRIDES
+    provider,
+    model_id: str,
+    path_overrides: PathOverrides = NO_PATH_OVERRIDES,
+    *,
+    backend_class: type[OpenAIImageBackend] | None = None,
 ) -> CustomImageBackend:
     base_url = ensure_openai_base_url(provider.base_url)
-    delegate = OpenAIImageBackend(
+    delegate = (backend_class or OpenAIImageBackend)(
         api_key=provider.api_key,
         base_url=base_url,
         model=model_id,
@@ -1001,6 +1005,18 @@ ENDPOINT_REGISTRY: dict[str, EndpointSpec] = {
         build_backend=_build_openai_images,
         requests=(_OPENAI_IMAGES_GENERATE, _OPENAI_IMAGES_EDIT),
         metering_backend=OpenAIImageBackend,
+    ),
+    "canvaspro-sync-image": EndpointSpec(
+        key="canvaspro-sync-image",
+        media_type="image",
+        family="canvaspro",
+        display_name_key="endpoint_openai_images_display",
+        request_method="POST",
+        request_path_template="/v1/images/{generations,edits}",
+        image_capabilities=frozenset({ImageCapability.TEXT_TO_IMAGE, ImageCapability.IMAGE_TO_IMAGE}),
+        build_backend=partial(_build_openai_images, backend_class=CanvasProSyncImageBackend),
+        requests=(_OPENAI_IMAGES_GENERATE, _OPENAI_IMAGES_EDIT),
+        metering_backend=CanvasProSyncImageBackend,
     ),
     "openai-images-generations": EndpointSpec(
         key="openai-images-generations",

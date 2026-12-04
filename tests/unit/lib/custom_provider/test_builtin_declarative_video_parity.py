@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import mimetypes
 from pathlib import Path
 
 import httpx
@@ -24,7 +25,7 @@ START_URI = "data:image/png;base64," + base64.b64encode(PNG_START).decode()
 END_URI = "data:image/png;base64," + base64.b64encode(PNG_END).decode()
 REF1_URI = "data:image/png;base64," + base64.b64encode(PNG_REF1).decode()
 REF2_URI = "data:image/png;base64," + base64.b64encode(PNG_REF2).decode()
-AUDIO_URI = "data:audio/x-wav;base64,UklGRgAAAABXQVZFQQ=="
+AUDIO_URI = f"data:{mimetypes.guess_type('a.wav')[0]};base64,UklGRgAAAABXQVZFQQ=="
 
 
 def _hailuo_body(*, model: str = "MiniMax-Hailuo-2.3", resolution: str = "768P", image: str | None = None) -> dict:

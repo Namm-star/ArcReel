@@ -131,6 +131,16 @@ Open <http://localhost:1241> in your browser and sign in as `admin`. If `AUTH_PA
 
 After signing in, open **Settings**, configure the ArcReel Agent and the text, image, video, and other generation capabilities, then create a project.
 
+### Use the bundled CanvasProAI models
+
+When deploying a source branch that includes CanvasProAI, run this command from `deploy/` to build an image from that checkout:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.canvaspro.yml up -d --build
+```
+
+After signing in, open **Settings → Model Providers → CanvasProAI**, enter your own API Key, and select **Enable CanvasProAI**. The models become available in the corresponding features. To update the package later, use **Import package** in the custom provider details.
+
 For the complete first-run workflow, see [Getting Started](https://docs.arc-reel.com/en/guide/getting-started). For production deployment, upgrades, backups, and reverse proxies, see [Deployment and Operations](https://docs.arc-reel.com/en/ops/deployment).
 
 ## Documentation

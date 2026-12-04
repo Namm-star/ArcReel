@@ -25,6 +25,7 @@ from lib.custom_provider.endpoints import (
     declarative_endpoint_spec,
     get_endpoint_spec,
 )
+from lib.db.repositories.agent_credential_repo import AgentCredentialRepository
 from tests.factories import custom_endpoint_definition
 from tests.fakes import use_project_manager
 from tests.http_capture import capture_http, only_request
@@ -43,6 +44,74 @@ def _example_template_definition() -> dict[str, Any]:
 def custom_providers_client(custom_providers_app) -> Generator[TestClient, None, None]:
     with TestClient(custom_providers_app) as c:
         yield c
+
+
+class TestImportModelPackage:
+    path = "/api/v1/custom-providers/import-package"
+
+    def sample(self) -> dict[str, Any]:
+        path = Path(__file__).resolve().parents[4] / "frontend" / "public" / "canvaspro-models.v1.json"
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    async def test_import_connects_each_function_and_matches_existing_provider_on_retry(
+        self,
+        custom_providers_client: TestClient,
+        db_session: AsyncSession,
+    ):
+        svc = ConfigService(db_session)
+        await svc.set_setting("text_backend_complex", "other-provider/existing-choice")
+        await db_session.commit()
+        package = self.sample()
+        first = custom_providers_client.post(self.path, json={"package": package, "api_key": "fixture-key"})
+        assert first.status_code == 200, first.text
+        provider_id = first.json()["id"]
+        prefix = f"custom-{provider_id}/"
+        text, image, video = (prefix + model["model_id"] for model in package["models"])
+        for key, value in {
+            "default_text_backend": text,
+            "text_backend_complex": "other-provider/existing-choice",
+            "default_image_backend_t2i": image,
+            "default_image_backend_i2i": image,
+            "default_video_backend_i2v": video,
+            "default_video_backend_r2v": video,
+        }.items():
+            assert await svc.get_setting(key) == value
+        credentials = AgentCredentialRepository(db_session)
+        active = await credentials.get_active()
+        assert active is not None
+        assert active.model == package["agent_model"]
+        await db_session.commit()
+
+        extra = {"model_id": "additional-image", "endpoint": "canvaspro-hc-image"}
+        retry = custom_providers_client.post(
+            self.path, json={"package": {**package, "models": [*package["models"], extra]}}
+        )
+        assert retry.status_code == 200, retry.text
+        assert retry.json()["id"] == provider_id
+        assert len(retry.json()["models"]) == 4
+        assert len(await credentials.list_for_user()) == 1
+
+        final = custom_providers_client.post(self.path, json={"provider_id": provider_id, "package": package})
+        assert final.status_code == 200, final.text
+        assert len(final.json()["models"]) == 4
+        assert {row["model_id"]: row["id"] for row in final.json()["models"]} == {
+            row["model_id"]: row["id"] for row in retry.json()["models"]
+        }
+
+    def test_missing_key_requests_only_the_key_and_does_not_create_a_provider(
+        self, custom_providers_client: TestClient
+    ):
+        response = custom_providers_client.post(self.path, json={"package": self.sample()})
+        assert response.json() == {"needs_key": True}
+        assert custom_providers_client.get("/api/v1/custom-providers").json()["providers"] == []
+
+    def test_invalid_endpoint_does_not_apply_any_changes(self, custom_providers_client: TestClient):
+        package = self.sample()
+        package["models"].append({"model_id": "wrong", "endpoint": "not-an-endpoint"})
+        response = custom_providers_client.post(self.path, json={"package": package, "api_key": "fixture-key"})
+        assert response.status_code == 422
+        assert "fixture-key" not in response.text
+        assert custom_providers_client.get("/api/v1/custom-providers").json()["providers"] == []
 
 
 class TestCreateProvider:

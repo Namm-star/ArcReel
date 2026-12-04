@@ -761,7 +761,7 @@ class MediaGenerator:
             ReferenceSpec(source=Path(r.path), role=RefRole.ARRAY, external_url=refs_skip_compression)
             for r in ref_images
         ]
-        if ref_images and refs_use_url:
+        if ref_images and refs_use_url and not getattr(image_backend, "publishes_reference_images", False):
             import importlib
 
             importlib.import_module("lib.material.external_image_supply")
@@ -1137,7 +1137,7 @@ class MediaGenerator:
             reference_audio_files=reference_audio_files,
             reference_audio_total_seconds=reference_audio_total_seconds,
         )
-        if needs_external_url_supply:
+        if needs_external_url_supply and not getattr(self._video_backend, "publishes_reference_images", False):
             import importlib
 
             importlib.import_module("lib.material.external_image_supply")

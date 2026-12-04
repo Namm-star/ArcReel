@@ -131,6 +131,16 @@ docker compose up -d
 
 登录后进入 **设置** 页面，配置 ArcReel Agent 以及文本、图像、视频等生成能力，随后即可创建项目开始制作。
 
+### 使用内置 CanvasProAI 模型
+
+从带有 CanvasProAI 功能的源码分支部署时，在 `deploy/` 下运行以下命令，用当前源码构建镜像：
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.canvaspro.yml up -d --build
+```
+
+登录后打开 **设置 → 模型供应商 → CanvasProAI**，填入自己的 API Key，点击 **启用 CanvasProAI**。模型会按用途加入对应功能。后续可在自定义供应商详情中通过 **导入配置** 更新模型包。
+
 完整的首次使用流程见 [完整入门教程](https://docs.arc-reel.com/guide/getting-started)；生产部署、升级、备份和反向代理见 [部署与运维](https://docs.arc-reel.com/ops/deployment)。
 
 ## 文档

@@ -1,0 +1,140 @@
+{
+  "kind": "declarative",
+  "schema_version": "1.0.0",
+  "meta": {
+    "name": "CanvasProAI HC CN Video",
+    "author": "ArcReel",
+    "version": "1.0.0"
+  },
+  "auth": {
+    "headers": {
+      "Authorization": "Bearer {{ api_key }}"
+    }
+  },
+  "inputs": {
+    "first_frame": {
+      "source": "start_image",
+      "encoding": "url"
+    },
+    "last_frame": {
+      "source": "end_image",
+      "encoding": "url"
+    },
+    "refs": {
+      "source": "reference_images",
+      "encoding": "url"
+    },
+    "audios": {
+      "source": "reference_audio_files",
+      "encoding": "temporary_url"
+    }
+  },
+  "submit": {
+    "method": "POST",
+    "url": "{{ base_url }}/hc-cn/v1/video/tasks",
+    "body": {
+      "model": "{{ model }}",
+      "content": [
+        {
+          "type": "text",
+          "text": "{{ prompt }}"
+        },
+        {
+          "$when": "first_frame",
+          "type": "image_url",
+          "image_url": {
+            "url": "{{ inputs.first_frame }}"
+          },
+          "role": "first_frame"
+        },
+        {
+          "$when": "last_frame",
+          "type": "image_url",
+          "image_url": {
+            "url": "{{ inputs.last_frame }}"
+          },
+          "role": "last_frame"
+        },
+        {
+          "$each": {
+            "in": "inputs.refs",
+            "as": "ref",
+            "item": {
+              "type": "image_url",
+              "image_url": {
+                "url": "{{ ref }}"
+              },
+              "role": "reference_image"
+            }
+          }
+        },
+        {
+          "$each": {
+            "in": "inputs.audios",
+            "as": "audio",
+            "item": {
+              "type": "audio_url",
+              "audio_url": {
+                "url": "{{ audio }}"
+              },
+              "role": "reference_audio"
+            }
+          }
+        }
+      ],
+      "resolution": "{{ resolution }}",
+      "ratio": "{{ aspect_ratio }}",
+      "duration": "{{ duration }}",
+      "generate_audio": "{{ generate_audio }}"
+    },
+    "extract": {
+      "task_id": [
+        "$.task_id"
+      ],
+      "error": [
+        "$.error.message",
+        "$.message"
+      ]
+    }
+  },
+  "poll": {
+    "method": "GET",
+    "url": "{{ base_url }}/hc-cn/v1/video/tasks/{{ task_id }}",
+    "expire_on_404": false,
+    "extract": {
+      "status": [
+        "$.status",
+        "$.data.status"
+      ],
+      "video_url": [
+        "$.video_url",
+        "$.data.video_url",
+        "$.content.video_url"
+      ],
+      "error": [
+        "$.error.message",
+        "$.data.error.message",
+        "$.message"
+      ],
+      "failure": [
+        "$.error.message",
+        "$.data.error.message"
+      ]
+    }
+  },
+  "status_map": {
+    "processing": "running",
+    "in_progress": "running",
+    "expired": "failed",
+    "cancelled": "failed"
+  },
+  "capabilities": {
+    "first_frame": true,
+    "last_frame": true,
+    "max_reference_images": 30,
+    "max_prompt_chars": 3000,
+    "audio_track": "controllable",
+    "reference_audio_mode": "direct",
+    "max_reference_audio_count": 10
+  }
+}
